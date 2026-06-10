@@ -1,6 +1,7 @@
 package jianying
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"testing"
@@ -32,7 +33,10 @@ func TestBuildDraftMaterials(t *testing.T) {
 		"duration": int64(3_000_000),
 	})
 
-	list, totalSize := buildDraftMaterials(m)
+	list, totalSize, err := buildDraftMaterials(m)
+	if err != nil {
+		t.Fatal(err)
+	}
 	if len(list) != 2 {
 		t.Fatalf("expected 2 materials, got %d", len(list))
 	}
@@ -51,6 +55,117 @@ func TestBuildDraftMaterials(t *testing.T) {
 	}
 	if !foundVideo {
 		t.Fatal("video material not found in draft_materials")
+	}
+	if md5, _ := list[0]["md5"].(string); md5 == "" {
+		t.Fatal("expected non-empty md5 for panel material")
+	}
+}
+
+func TestFileMD5HexWithRetry(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "sample.bin")
+	if err := os.WriteFile(path, []byte("retry-md5-test"), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	md5Hex, err := fileMD5HexWithRetry(path, 3, md5RetryDelay)
+	if err != nil {
+		t.Fatalf("md5 retry failed: %v", err)
+	}
+	if len(md5Hex) != 32 {
+		t.Fatalf("expected 32-char md5, got %q", md5Hex)
+	}
+}
+
+func TestVerifyDraftMetaInfo(t *testing.T) {
+	dir := t.TempDir()
+	videoPath := filepath.Join(dir, "clip.mp4")
+	if err := os.WriteFile(videoPath, []byte("verify-test-video"), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	m := NewScriptMaterial()
+	m.PanelVideos = append(m.PanelVideos, map[string]interface{}{
+		"id":       "vid-1",
+		"path":     videoPath,
+		"duration": int64(5_000_000),
+		"width":    1920,
+		"height":   1080,
+		"type":     "video",
+	})
+
+	metaPath := filepath.Join(dir, "draft_meta_info.json")
+	meta := map[string]interface{}{
+		"draft_materials": []interface{}{
+			map[string]interface{}{"type": 0, "value": []interface{}{}},
+		},
+		"tm_duration": int64(5_000_000),
+	}
+	b, _ := json.Marshal(meta)
+	if err := os.WriteFile(metaPath, b, 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	script := &ScriptFile{Materials: m, SavePath: filepath.Join(dir, "draft_content.json")}
+	if err := script.updateDraftMetaInfo(metaPath); err != nil {
+		t.Fatal(err)
+	}
+
+	report, err := VerifyDraftMetaInfo(metaPath, 1)
+	if err != nil {
+		t.Fatalf("verify failed: %v", err)
+	}
+	if report.ExpectedCount != 1 || report.ActualCount != 1 {
+		t.Fatalf("unexpected counts: %+v", report)
+	}
+	if report.Entries[0].MD5 == "" {
+		t.Fatal("expected non-empty md5 in verify report")
+	}
+
+	// 空 md5 应自检失败
+	badMeta := map[string]interface{}{
+		"draft_materials": []interface{}{
+			map[string]interface{}{
+				"type": float64(0),
+				"value": []interface{}{
+					map[string]interface{}{
+						"id":        "BAD",
+						"file_Path": videoPath,
+						"md5":       "",
+					},
+				},
+			},
+		},
+	}
+	badJSON, _ := json.Marshal(badMeta)
+	badPath := filepath.Join(dir, "bad_meta.json")
+	if err := os.WriteFile(badPath, badJSON, 0644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := VerifyDraftMetaInfo(badPath, 1); err == nil {
+		t.Fatal("expected verify error for empty md5")
+	}
+}
+
+func TestNewScriptFileUniqueContentID(t *testing.T) {
+	a, err := NewScriptFile(720, 1280, 30, false, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, err := NewScriptFile(720, 1280, 30, false, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	idA, _ := a.Content["id"].(string)
+	idB, _ := b.Content["id"].(string)
+	if idA == "" || idB == "" {
+		t.Fatalf("content id should not be empty: %q %q", idA, idB)
+	}
+	if idA == idB {
+		t.Fatalf("content ids should be unique, both %q", idA)
+	}
+	if idA == "91E08AC5-22FB-47e2-9AA0-7DC300FAEA2B" {
+		t.Fatal("content id should not use template default")
 	}
 }
 

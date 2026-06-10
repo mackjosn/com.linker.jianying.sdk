@@ -7,17 +7,20 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strconv"
+	"strings"
 
 	"github.com/google/uuid"
 )
 
 // AudioMaterial 音频素材 / Audio material
 type AudioMaterial struct {
-	MaterialID   string `json:"id"`
-	MaterialName string `json:"name"`
-	Path         string `json:"path"`
-	Duration     int64  `json:"duration"`
-	MusicID      string `json:"music_id"`
+	MaterialID           string `json:"id"`
+	MaterialName         string `json:"name"`
+	Path                 string `json:"path"`
+	Duration             int64  `json:"duration"`
+	MusicID              string `json:"music_id"`
+	LocalMaterialID      string `json:"local_material_id"`
+	IsVideoOriginalSound bool   `json:"-"`
 }
 
 // NewAudioMaterial 从文件路径创建音频素材 / Creates a new AudioMaterial from a file path
@@ -76,11 +79,42 @@ func NewAudioMaterialWithDuration(filePath string, duration int64, materialName 
 	return mat, nil
 }
 
-// finalizeAudioMaterial 确保 music_id 与 id 一致
+// finalizeAudioMaterial 确保 music_id 与 id 一致（分离原声除外）
 func finalizeAudioMaterial(a *AudioMaterial) {
+	if a.IsVideoOriginalSound {
+		return
+	}
 	if a.MusicID == "" {
 		a.MusicID = a.MaterialID
 	}
+}
+
+// NewVideoOriginalSoundMaterial 创建从视频分离的原声音频素材（type=video_original_sound）。
+// localMaterialID 须与源视频的 local_material_id 一致。
+func NewVideoOriginalSoundMaterial(videoPath, videoLocalMaterialID string, duration int64, materialName string) (*AudioMaterial, error) {
+	absPath, err := filepath.Abs(videoPath)
+	if err != nil {
+		return nil, err
+	}
+	if _, err := os.Stat(absPath); os.IsNotExist(err) {
+		return nil, err
+	}
+	if materialName == "" {
+		materialName = filepath.Base(absPath)
+	}
+	localID := videoLocalMaterialID
+	if localID == "" {
+		localID = newMaterialID()
+	}
+	return &AudioMaterial{
+		MaterialID:           newMaterialID(),
+		MaterialName:         materialName,
+		Path:                 absPath,
+		Duration:             duration,
+		LocalMaterialID:      strings.ToUpper(localID),
+		IsVideoOriginalSound: true,
+		MusicID:              "",
+	}, nil
 }
 
 // getAudioDuration 使用ffprobe获取音频文件时长 / Gets the duration of an audio file using ffprobe
@@ -157,16 +191,16 @@ func getAudioDuration(ffprobePath string, filePath string) (int64, error) {
 // ExportTimelineJSON 导出时间轴音频素材（不登记素材库）。
 // local_material_id / music_id 留空，避免剪映 10.8+ 打开时写入 draft_virtual_store 并出现在「素材导入」。
 func (a *AudioMaterial) ExportTimelineJSON() map[string]interface{} {
-	j := a.ExportJSON()
-	j["local_material_id"] = ""
-	j["music_id"] = ""
-	return j
+	return a.ExportForDraftContent(false)
 }
 
-// ExportJSON 导出音频素材为JSON / Exports the audio material as JSON
-func (a *AudioMaterial) ExportJSON() map[string]interface{} {
+// ExportForDraftContent 按剪映 draft_content 规则导出音频素材。
+func (a *AudioMaterial) ExportForDraftContent(syncToLibrary bool) map[string]interface{} {
+	if a.IsVideoOriginalSound {
+		return a.exportVideoOriginalSoundJSON()
+	}
 	finalizeAudioMaterial(a)
-	return map[string]interface{}{
+	j := map[string]interface{}{
 		"app_id":               0,
 		"category_id":          "",
 		"category_name":        "local",
@@ -184,6 +218,45 @@ func (a *AudioMaterial) ExportJSON() map[string]interface{} {
 		"type":                 "extract_music",
 		"wave_points":          []interface{}{},
 	}
+	if !syncToLibrary {
+		j["local_material_id"] = ""
+		j["music_id"] = ""
+	}
+	return j
+}
+
+func (a *AudioMaterial) exportVideoOriginalSoundJSON() map[string]interface{} {
+	localID := a.LocalMaterialID
+	if localID == "" {
+		localID = a.MaterialID
+	}
+	name := a.MaterialName
+	if name == "" {
+		name = filepath.Base(a.Path)
+	}
+	return map[string]interface{}{
+		"app_id":               0,
+		"category_id":          "",
+		"category_name":        "",
+		"check_flag":           1,
+		"copyright_limit_type": "none",
+		"duration":             a.Duration,
+		"effect_id":            "",
+		"formula_id":           "",
+		"id":                   a.MaterialID,
+		"local_material_id":    localID,
+		"music_id":             "",
+		"name":                 name,
+		"path":                 a.Path,
+		"source_platform":      0,
+		"type":                 "video_original_sound",
+		"wave_points":          []interface{}{},
+	}
+}
+
+// ExportJSON 导出音频素材为JSON / Exports the audio material as JSON
+func (a *AudioMaterial) ExportJSON() map[string]interface{} {
+	return a.ExportForDraftContent(true)
 }
 
 // AudioFade 音频淡入淡出效果 / Audio fade in/out effect

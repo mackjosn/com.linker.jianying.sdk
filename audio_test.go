@@ -64,6 +64,31 @@ func TestAudioMaterialExportJSON(t *testing.T) {
 	}
 }
 
+func TestVideoOriginalSoundMaterialExport(t *testing.T) {
+	material := &AudioMaterial{
+		MaterialID:           "AUDIO-MAT-ID",
+		MaterialName:           "2",
+		Path:                   "/path/to/video.mp4",
+		Duration:               242466666,
+		LocalMaterialID:        "87713322-C3CC-4570-AE5D-1BFD062BC0FE",
+		IsVideoOriginalSound:   true,
+	}
+
+	j := material.ExportForDraftContent(false)
+	if j["type"] != "video_original_sound" {
+		t.Fatalf("expected video_original_sound, got %v", j["type"])
+	}
+	if j["local_material_id"] != material.LocalMaterialID {
+		t.Fatalf("expected shared local_material_id, got %v", j["local_material_id"])
+	}
+	if j["music_id"] != "" {
+		t.Fatalf("expected empty music_id, got %v", j["music_id"])
+	}
+	if j["path"] != material.Path {
+		t.Fatalf("expected video path preserved, got %v", j["path"])
+	}
+}
+
 func TestAudioMaterialExportTimelineJSON(t *testing.T) {
 	material := &AudioMaterial{
 		MaterialID:   "test-id-123",

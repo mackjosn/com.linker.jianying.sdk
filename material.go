@@ -142,6 +142,7 @@ type VideoMaterial struct {
 	CropSettings    *CropSettings `json:"-"`
 	HasAudio        bool          `json:"-"`
 	CheckFlag       int           `json:"-"`
+	ExtraTypeOption int           `json:"-"` // 1 表示已从视频分离原声
 }
 
 // CropSettings 裁剪设置 / Crop settings
@@ -377,6 +378,7 @@ func (v *VideoMaterial) ExportJSON() map[string]interface{} {
 		"crop_ratio":        "free",
 		"crop_scale":        1.0,
 		"duration":          v.Duration,
+		"extra_type_option": v.ExtraTypeOption,
 		"has_audio":         v.HasAudio,
 		"height":            v.Height,
 		"id":                v.MaterialID,

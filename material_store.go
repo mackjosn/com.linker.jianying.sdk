@@ -91,6 +91,8 @@ func (s *ScriptFile) syncMaterialsToLibrary() error {
 		displayName := ""
 		if preserveDisplayName {
 			displayName = panelItemDisplayName(item)
+		} else {
+			displayName = timelineItemDisplayName(item)
 		}
 		src, _ := item["path"].(string)
 		if src == "" {
@@ -126,6 +128,12 @@ func (s *ScriptFile) syncMaterialsToLibrary() error {
 			}
 		}
 		for i := range s.Materials.Audios {
+			if isVideoOriginalSoundMaterial(s.Materials.Audios[i]) {
+				if err := syncVideoOriginalSoundPath(s.Materials.Audios[i], copyOne); err != nil {
+					return err
+				}
+				continue
+			}
 			if err := normalizeItem(s.Materials.Audios[i], false); err != nil {
 				return err
 			}
@@ -135,11 +143,20 @@ func (s *ScriptFile) syncMaterialsToLibrary() error {
 			normalizeIDs(s.Materials.Videos[i])
 		}
 		for i := range s.Materials.Audios {
+			if isVideoOriginalSoundMaterial(s.Materials.Audios[i]) {
+				if id, ok := s.Materials.Audios[i]["id"].(string); ok && id != "" {
+					s.Materials.Audios[i]["id"] = strings.ToUpper(id)
+				}
+				continue
+			}
 			normalizeIDs(s.Materials.Audios[i])
 		}
 	}
 	if !s.SyncTimelineMaterialsToLibrary {
 		for i := range s.Materials.Audios {
+			if isVideoOriginalSoundMaterial(s.Materials.Audios[i]) {
+				continue
+			}
 			// 时间轴音频不登记素材库：保持 library 关联字段为空
 			s.Materials.Audios[i]["local_material_id"] = ""
 			s.Materials.Audios[i]["music_id"] = ""
@@ -166,7 +183,6 @@ func (s *ScriptFile) syncMaterialsToLibrary() error {
 					if copyTimeline {
 						if dst, ok := pathMap[v.Material.Path]; ok {
 							v.Material.Path = dst
-							v.Material.MaterialName = filepath.Base(dst)
 						}
 					}
 					v.MaterialID = v.Material.MaterialID
@@ -177,10 +193,11 @@ func (s *ScriptFile) syncMaterialsToLibrary() error {
 					if copyTimeline {
 						if dst, ok := pathMap[v.Material.Path]; ok {
 							v.Material.Path = dst
-							v.Material.MaterialName = filepath.Base(dst)
 						}
 					}
-					if s.SyncTimelineMaterialsToLibrary {
+					if v.Material.IsVideoOriginalSound {
+						v.Material.MusicID = ""
+					} else if s.SyncTimelineMaterialsToLibrary {
 						v.Material.MusicID = v.Material.MaterialID
 					} else {
 						v.Material.MusicID = ""
@@ -211,4 +228,40 @@ func copyFile(src, dst string) error {
 		return err
 	}
 	return out.Close()
+}
+
+func isVideoOriginalSoundMaterial(item map[string]interface{}) bool {
+	t, _ := item["type"].(string)
+	return t == "video_original_sound"
+}
+
+// timelineItemDisplayName 读取时间轴素材已有展示名（来自 clip.Name）。
+func timelineItemDisplayName(item map[string]interface{}) string {
+	if n, ok := item["material_name"].(string); ok && n != "" {
+		return n
+	}
+	if n, ok := item["name"].(string); ok && n != "" {
+		return n
+	}
+	return ""
+}
+
+func syncVideoOriginalSoundPath(item map[string]interface{}, copyOne func(string) (string, error)) error {
+	if id, ok := item["id"].(string); ok && id != "" {
+		item["id"] = strings.ToUpper(id)
+	}
+	if localID, ok := item["local_material_id"].(string); ok && localID != "" {
+		item["local_material_id"] = strings.ToUpper(localID)
+	}
+	item["music_id"] = ""
+	src, _ := item["path"].(string)
+	if src == "" {
+		return nil
+	}
+	dst, err := copyOne(src)
+	if err != nil {
+		return err
+	}
+	item["path"] = dst
+	return nil
 }

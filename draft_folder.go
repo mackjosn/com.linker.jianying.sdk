@@ -161,10 +161,15 @@ func (d *DraftFolder) CreateDraft(draftName string, width, height int, opts *Cre
 
 	scriptFile.SavePath = filepath.Join(draftPath, "draft_content.json")
 
+	draftID, _ := scriptFile.Content["id"].(string)
+	if draftID == "" {
+		draftID = strings.ToUpper(uuid.New().String())
+		scriptFile.Content["id"] = draftID
+	}
+
 	// 根据操作系统选择不同的方式写入 draft_meta_info.json
-	// 传入 duration 值（从 scriptFile 的 Duration 字段获取）
 	metaInfoPath := filepath.Join(draftPath, "draft_meta_info.json")
-	if err := d.writeDraftMetaInfo(metaInfoPath, draftName, scriptFile.Duration); err != nil {
+	if err := d.writeDraftMetaInfo(metaInfoPath, draftName, scriptFile.Duration, draftID); err != nil {
 		os.RemoveAll(draftPath)
 		return nil, fmt.Errorf("failed to write draft_meta_info.json: %w", err)
 	}
@@ -173,15 +178,15 @@ func (d *DraftFolder) CreateDraft(draftName string, width, height int, opts *Cre
 }
 
 // writeDraftMetaInfo 根据操作系统写入 draft_meta_info.json
-func (d *DraftFolder) writeDraftMetaInfo(metaInfoPath, draftName string, duration int64) error {
+func (d *DraftFolder) writeDraftMetaInfo(metaInfoPath, draftName string, duration int64, draftID string) error {
 	if runtime.GOOS == "windows" {
-		return d.writeDraftMetaInfoWindows(metaInfoPath, draftName, duration)
+		return d.writeDraftMetaInfoWindows(metaInfoPath, draftName, duration, draftID)
 	}
-	return d.writeDraftMetaInfoDarwin(metaInfoPath, draftName, duration)
+	return d.writeDraftMetaInfoDarwin(metaInfoPath, draftName, duration, draftID)
 }
 
 // writeDraftMetaInfoWindows Windows 版本：解析模板并填充工程路径等字段
-func (d *DraftFolder) writeDraftMetaInfoWindows(metaInfoPath, draftName string, duration int64) error {
+func (d *DraftFolder) writeDraftMetaInfoWindows(metaInfoPath, draftName string, duration int64, draftID string) error {
 	var metaInfo map[string]interface{}
 	if err := json.Unmarshal(assets.DraftMetaInfo, &metaInfo); err != nil {
 		return fmt.Errorf("failed to parse draft_meta_info template: %w", err)
@@ -189,7 +194,7 @@ func (d *DraftFolder) writeDraftMetaInfoWindows(metaInfoPath, draftName string, 
 	metaInfo["draft_root_path"] = d.FolderPath
 	metaInfo["draft_fold_path"] = filepath.Join(d.FolderPath, draftName)
 	metaInfo["draft_name"] = draftName
-	metaInfo["draft_id"] = strings.ToUpper(uuid.New().String())
+	metaInfo["draft_id"] = draftID
 	now := time.Now().UnixMicro()
 	metaInfo["tm_draft_create"] = now
 	metaInfo["tm_draft_modified"] = now
@@ -203,7 +208,7 @@ func (d *DraftFolder) writeDraftMetaInfoWindows(metaInfoPath, draftName string, 
 }
 
 // writeDraftMetaInfoDarwin macOS 版本：动态填充字段
-func (d *DraftFolder) writeDraftMetaInfoDarwin(metaInfoPath, draftName string, duration int64) error {
+func (d *DraftFolder) writeDraftMetaInfoDarwin(metaInfoPath, draftName string, duration int64, draftID string) error {
 	var metaInfo map[string]interface{}
 	if err := json.Unmarshal(assets.DraftMetaInfo, &metaInfo); err != nil {
 		return fmt.Errorf("failed to parse draft_meta_info template: %w", err)
@@ -211,7 +216,7 @@ func (d *DraftFolder) writeDraftMetaInfoDarwin(metaInfoPath, draftName string, d
 	metaInfo["draft_root_path"] = d.FolderPath
 	metaInfo["draft_fold_path"] = filepath.Join(d.FolderPath, draftName)
 	metaInfo["draft_name"] = draftName
-	metaInfo["draft_id"] = strings.ToUpper(uuid.New().String())
+	metaInfo["draft_id"] = draftID
 	now := time.Now().UnixMicro()
 	metaInfo["tm_draft_create"] = now
 	metaInfo["tm_draft_modified"] = now

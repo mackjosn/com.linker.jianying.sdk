@@ -67,7 +67,7 @@ func NewAudioSegment(material *AudioMaterial, targetTimerange *Timerange, opts *
 	}
 
 	// 验证并修正源时间范围不超过素材时长 / Validate and fix source timerange
-	if sourceTimerange.End() > material.Duration {
+	if !material.IsVideoOriginalSound && sourceTimerange.End() > material.Duration {
 		// 自动修正：缩短 sourceTimerange 使其不超出素材时长
 		sourceTimerange.Duration = material.Duration - sourceTimerange.Start
 		if sourceTimerange.Duration < 0 {

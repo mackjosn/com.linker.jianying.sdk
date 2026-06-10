@@ -174,6 +174,18 @@ func (m *ScriptMaterial) AddPanelAudioMaterial(material *AudioMaterial) {
 	m.PanelItems = append(m.PanelItems, item)
 }
 
+// PanelMaterialEntryCount 返回将写入 draft_materials 面板的面板素材条数。
+func (m *ScriptMaterial) PanelMaterialEntryCount() int {
+	if m == nil {
+		return 0
+	}
+	flat, _, err := buildDraftMaterials(m)
+	if err != nil {
+		return 0
+	}
+	return len(flat)
+}
+
 // ContainsTextMaterial checks if a text material already exists
 func (m *ScriptMaterial) ContainsTextMaterial(materialID string) bool {
 	for _, t := range m.Texts {
@@ -309,6 +321,10 @@ type ScriptFile struct {
 	WritePanelOnlyVirtualStore bool
 	// UseFlatDraftMaterials 为 true 时，draft_meta_info.json 使用 10.x 扁平 draft_materials 格式。
 	UseFlatDraftMaterials bool
+	// LastSaveMetaVerify Save 成功后最近一次 draft_meta 自检结果（无面板素材时为 nil）。
+	LastSaveMetaVerify *DraftMetaVerifyResult
+	// OriginalSoundCount 本次 Save 新增的 video_original_sound 素材数。
+	OriginalSoundCount int
 }
 
 // NewScriptFile creates a new ScriptFile
@@ -318,6 +334,8 @@ func NewScriptFile(width, height, fps int, maintrackAdsorb bool, ffprobePath str
 	if err := json.Unmarshal(assets.DraftContentTemplate, &content); err != nil {
 		return nil, fmt.Errorf("failed to parse draft content template: %w", err)
 	}
+	// 每个草稿唯一 ID，避免 10.8 因固定模板 ID 误判为同一工程并清空 draft_materials
+	content["id"] = strings.ToUpper(uuid.New().String())
 
 	return &ScriptFile{
 		SavePath:        "",
@@ -560,7 +578,10 @@ func (s *ScriptFile) AddAudioSegment(seg *AudioSegment, trackName string) error 
 
 	// Add material if not already present
 	if !s.Materials.ContainsAudioMaterial(seg.Material.MaterialID) {
-		s.Materials.Audios = append(s.Materials.Audios, seg.Material.ExportTimelineJSON())
+		s.Materials.Audios = append(s.Materials.Audios, seg.Material.ExportForDraftContent(s.SyncTimelineMaterialsToLibrary))
+	}
+	if seg.Material.IsVideoOriginalSound {
+		s.OriginalSoundCount++
 	}
 
 	// Add speed material
@@ -945,6 +966,13 @@ func (s *ScriptFile) Dumps() (string, error) {
 	// Update config
 	if config, ok := s.Content["config"].(map[string]interface{}); ok {
 		config["maintrack_adsorb"] = s.MaintrackAdsorb
+		if s.OriginalSoundCount > 0 {
+			base := jsonInt(config["original_sound_last_index"])
+			if base < 1 {
+				base = 1
+			}
+			config["original_sound_last_index"] = base + s.OriginalSoundCount
+		}
 	}
 
 	// Update canvas config
@@ -1039,6 +1067,16 @@ func (s *ScriptFile) Save() error {
 	metaInfoPath := filepath.Join(filepath.Dir(s.SavePath), "draft_meta_info.json")
 	if err := s.updateDraftMetaInfo(metaInfoPath); err != nil {
 		return fmt.Errorf("failed to update draft_meta_info.json: %w", err)
+	}
+
+	s.LastSaveMetaVerify = nil
+	expectedPanel := s.Materials.PanelMaterialEntryCount()
+	if expectedPanel > 0 {
+		report, err := VerifyDraftMetaInfo(metaInfoPath, expectedPanel)
+		if err != nil {
+			return fmt.Errorf("draft meta self-check failed: %w", err)
+		}
+		s.LastSaveMetaVerify = report
 	}
 
 	if s.WritePanelOnlyVirtualStore {
