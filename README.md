@@ -35,7 +35,7 @@
 ## 安装
 
 ```bash
-go get github.com/yxx1912008/com.linker.jianying.sdk
+go get github.com/mackjosn/com.linker.jianying.sdk
 ```
 
 ## 依赖
@@ -54,7 +54,7 @@ package main
 import (
     "log"
 
-    jianying "github.com/yxx1912008/com.linker.jianying.sdk"
+    jianying "github.com/mackjosn/com.linker.jianying.sdk"
 )
 
 func main() {

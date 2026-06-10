@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 	"time"
 
-	jianying "github.com/yxx1912008/com.linker.jianying.sdk"
+	jianying "github.com/mackjosn/com.linker.jianying.sdk"
 )
 
 // 完整示例：创建一个包含视频、音频、字幕的产品展示草稿。

@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"log"
 
-	jianying "github.com/yxx1912008/com.linker.jianying.sdk"
+	jianying "github.com/mackjosn/com.linker.jianying.sdk"
 )
 
 // 本示例演示文本和字幕的处理功能。

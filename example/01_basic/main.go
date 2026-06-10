@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"log"
 
-	jianying "github.com/yxx1912008/com.linker.jianying.sdk"
+	jianying "github.com/mackjosn/com.linker.jianying.sdk"
 )
 
 // 演示：创建草稿、复制素材到剪映素材库、同步 draft_materials、视频轨道静音。

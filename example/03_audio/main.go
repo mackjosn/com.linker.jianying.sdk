@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"log"
 
-	jianying "github.com/yxx1912008/com.linker.jianying.sdk"
+	jianying "github.com/mackjosn/com.linker.jianying.sdk"
 )
 
 // 本示例演示音频的处理功能：导入、淡入淡出、音量调节等。

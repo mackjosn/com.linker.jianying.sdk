@@ -10,7 +10,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/yxx1912008/com.linker.jianying.sdk/assets"
+	"github.com/mackjosn/com.linker.jianying.sdk/assets"
 )
 
 // DraftFolder 管理剪映工程文件夹

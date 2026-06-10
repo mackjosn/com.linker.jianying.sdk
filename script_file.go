@@ -10,7 +10,7 @@ import (
 	"strings"
 
 	"github.com/google/uuid"
-	"github.com/yxx1912008/com.linker.jianying.sdk/assets"
+	"github.com/mackjosn/com.linker.jianying.sdk/assets"
 )
 
 // ScriptMaterial holds all materials in the draft

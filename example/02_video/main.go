@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"log"
 
-	jianying "github.com/yxx1912008/com.linker.jianying.sdk"
+	jianying "github.com/mackjosn/com.linker.jianying.sdk"
 )
 
 // 本示例演示视频的高级功能：时间截取、变速播放、滤镜、转场等。
@@ -62,7 +62,7 @@ func runVideoExample(draftFolderPath, ffprobePath, videoPath string) error {
 		jianying.Trange("5s", "5s"), // 轨道上的目标时间范围
 		&jianying.VideoSegmentOptions{
 			SourceTimerange: jianying.Trange("10s", "2.5s"), // 素材中截取的部分
-			Speed:          &speed,
+			Speed:           &speed,
 		},
 	)
 	script.AddVideoSegment(seg2, "视频1")
@@ -77,7 +77,7 @@ func runVideoExample(draftFolderPath, ffprobePath, videoPath string) error {
 		jianying.Trange("10s", "5s"),
 		&jianying.VideoSegmentOptions{
 			SourceTimerange: jianying.Trange("20s", "10s"), // 10秒素材放慢到5秒
-			Speed:          &slowSpeed,
+			Speed:           &slowSpeed,
 		},
 	)
 	script.AddVideoSegment(seg3, "视频1")

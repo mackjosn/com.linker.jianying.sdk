@@ -1,4 +1,4 @@
-module github.com/yxx1912008/com.linker.jianying.sdk
+module github.com/mackjosn/com.linker.jianying.sdk
 
 go 1.22
 
