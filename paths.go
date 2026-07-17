@@ -4,7 +4,9 @@ import (
 	"bufio"
 	"fmt"
 	"os"
+	"os/user"
 	"path/filepath"
+	"runtime"
 	"strings"
 )
 
@@ -14,14 +16,34 @@ type JianyingPaths struct {
 	MaterialsDir string
 }
 
+// jianyingUserDataRoot 返回剪映 User Data 根目录（跨平台）
+func jianyingUserDataRoot() (string, error) {
+	switch runtime.GOOS {
+	case "windows":
+		localAppData := os.Getenv("LOCALAPPDATA")
+		if localAppData == "" {
+			return "", fmt.Errorf("LOCALAPPDATA is not set")
+		}
+		return filepath.Join(localAppData, "JianyingPro", "User Data"), nil
+	case "darwin":
+		usr, err := user.Current()
+		if err != nil {
+			return "", fmt.Errorf("获取当前用户失败: %w", err)
+		}
+		return filepath.Join(usr.HomeDir, "Movies", "JianyingPro", "User Data"), nil
+	default:
+		return "", fmt.Errorf("不支持的操作系统: %s", runtime.GOOS)
+	}
+}
+
 // LoadJianyingPaths 读取剪映草稿目录与素材库目录
 func LoadJianyingPaths() (*JianyingPaths, error) {
-	localAppData := os.Getenv("LOCALAPPDATA")
-	if localAppData == "" {
-		return nil, fmt.Errorf("LOCALAPPDATA is not set")
+	userDataRoot, err := jianyingUserDataRoot()
+	if err != nil {
+		return nil, err
 	}
 
-	globalFile := filepath.Join(localAppData, "JianyingPro", "User Data", "Config", "globalSetting")
+	globalFile := filepath.Join(userDataRoot, "Config", "globalSetting")
 	f, err := os.Open(globalFile)
 	if err != nil {
 		return nil, fmt.Errorf("open globalSetting: %w", err)
@@ -29,8 +51,8 @@ func LoadJianyingPaths() (*JianyingPaths, error) {
 	defer f.Close()
 
 	p := &JianyingPaths{
-		DraftsDir:    filepath.Join(localAppData, "JianyingPro", "User Data", "Projects", "com.lveditor.draft"),
-		MaterialsDir: filepath.Join(localAppData, "JianyingPro", "User Data", "Download"),
+		DraftsDir:    filepath.Join(userDataRoot, "Projects", "com.lveditor.draft"),
+		MaterialsDir: filepath.Join(userDataRoot, "Download"),
 	}
 
 	sc := bufio.NewScanner(f)
